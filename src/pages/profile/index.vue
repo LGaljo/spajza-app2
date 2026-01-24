@@ -4,6 +4,7 @@ import { useAuthStore } from '~/stores/auth.store'
 import { useForm } from 'vee-validate'
 import * as yup from 'yup'
 import { EyeIcon, EyeSlashIcon, LockClosedIcon } from '@heroicons/vue/24/solid'
+import { _themes as daisyThemes } from '#tailwind-config/daisyui'
 
 definePageMeta({
   layout: 'default',
@@ -11,6 +12,9 @@ definePageMeta({
 
 const authStore = useAuthStore()
 const user = computed(() => authStore.user)
+const colorMode = useColorMode()
+
+const themes = ['system', ...daisyThemes]
 
 const { errors, handleSubmit, defineField, resetForm } = useForm({
   validationSchema: yup.object({
@@ -56,6 +60,13 @@ onMounted(async () => {
         <div><span class="font-semibold">Uporabniško ime:</span> {{ user.username }}</div>
         <div><span class="font-semibold">Email:</span> {{ user.email }}</div>
         <div><span class="font-semibold">Vloga:</span> {{ user.role }}</div>
+      </div>
+
+      <div class="mt-8 max-w-md">
+        <h2 class="text-xl font-semibold mb-3">Tema</h2>
+        <select v-model="colorMode.preference" class="select select-bordered w-full">
+          <option v-for="theme in themes" :key="theme" :value="theme">{{ theme }}</option>
+        </select>
       </div>
 
       <div class="mt-8">
