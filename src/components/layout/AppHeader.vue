@@ -1,5 +1,4 @@
 <script setup lang="ts">
-  import {storeToRefs} from "pinia";
   import {useRouter} from "#vue-router";
 
   const router = useRouter()
@@ -8,7 +7,7 @@
     localStorage.removeItem('jwt');
     localStorage.removeItem('userId');
     // await this.unsetUser();
-    await this.$router.replace('/login')
+    await router.replace('/login')
   }
 
 </script>
@@ -16,7 +15,7 @@
 <template>
   <div class="navbar bg-base-100">
     <div class="flex-1">
-      <a class="btn btn-ghost text-xl">Špajza</a>
+      <a class="btn btn-ghost text-xl" @click="router.push({ path: '/' })">Špajza</a>
     </div>
 
     <div class="flex-none">

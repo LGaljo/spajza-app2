@@ -1,13 +1,15 @@
-// import * as jwt from 'jsonwebtoken';
-import {defineNuxtPlugin, useRoute} from "#app";
-import {useAuthStore} from "~/stores/auth.store";
-import {useRouter} from "#vue-router";
+import { defineNuxtPlugin, useRoute } from '#app'
+import { useRouter } from '#vue-router'
+import type { Router } from 'vue-router'
+import { useAuthStore } from '~/stores/auth.store'
 
 const unprotectedPaths = [
   '/login',
   '/registration',
   '/registration/complete',
   '/registration/verify',
+  '/password/forgotten',
+  '/password/change',
   '/forgotten-password',
   '/change-password',
 ]
@@ -28,33 +30,54 @@ const keeperOnlyPaths = [
 ]
 
 export default defineNuxtPlugin(nuxtApp => {
-  const authStore = useAuthStore()
   const router = useRouter()
   const route = useRoute()
+  const authStore = useAuthStore()
 
   nuxtApp.hooks.hook('app:created', async () => {
-    console.log('check auth')
-    console.log(route)
-    if (process.client) {
+    if (import.meta.client) {
       await checkAuth(route, router);
+      if (!authStore.user) {
+        const userId = localStorage.getItem('userId')
+        if (userId) {
+          await authStore.fetchUser(userId)
+        }
+      }
     }
   })
 })
 
-export async function checkAuth(route, router) {
+type JwtPayload = {
+  role?: string
+}
+
+const decodeJwtPayload = (token: string): JwtPayload | null => {
+  try {
+    const payloadPart = token.split('.')[1]
+    if (!payloadPart) return null
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const json = atob(padded)
+    return JSON.parse(json) as JwtPayload
+  } catch {
+    return null
+  }
+}
+
+export async function checkAuth(route: any, router: Router) {
   if (
     !unprotectedPaths.find(path => decodeURI(route.fullPath).startsWith(path))
   ) {
-    console.log('route is protected')
     if (localStorage.getItem('jwt')) {
-      const decoded = jwt.decode(localStorage.getItem('jwt'), {complete: false})
+      const token = localStorage.getItem('jwt')
+      const decoded = token ? decodeJwtPayload(token) : null
       if (
         adminOnlyPaths.find(path => decodeURI(route.fullPath).startsWith(path)) &&
-        decoded.role !== 'ADMIN'
+        decoded?.role !== 'ADMIN'
       ) {
         if (
           keeperOnlyPaths.find(path => decodeURI(route.fullPath).startsWith(path)) &&
-          decoded.role === 'KEEPER'
+          decoded?.role === 'KEEPER'
         ) {
           return;
         }
@@ -64,6 +87,5 @@ export async function checkAuth(route, router) {
       await router.push('/login')
     }
   } else {
-    console.log('route is not protected')
   }
 }

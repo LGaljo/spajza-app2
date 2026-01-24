@@ -6,7 +6,7 @@ export default defineNuxtConfig({
     head: {
       link: [
         { rel: 'preconnect', href: "https://fonts.googleapis.com" },
-        { rel: 'preconnect', href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        { rel: 'preconnect', href: "https://fonts.gstatic.com" },
         { rel: 'stylesheet', href: "https://fonts.googleapis.com/css2?family=Atma:wght@300;400;500;600;700&display=swap" },
       ]
     }
@@ -22,7 +22,8 @@ export default defineNuxtConfig({
     '@vee-validate/nuxt',
   ],
   plugins: [
-    '~/plugins/init'
+    '~/plugins/api-fetch',
+    '~/plugins/init',
   ],
   colorMode: {
     preference: 'system', // default theme
@@ -33,7 +34,7 @@ export default defineNuxtConfig({
   css: ['@/styles.css'],
   runtimeConfig: {
     public: {
-      apiUrl: 'https://spajza-api.kanglca.com'
+      apiUrl: process.env.API_URL ?? 'http://localhost:4500',
     }
   },
   pinia: {

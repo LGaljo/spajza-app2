@@ -1,53 +1,182 @@
 <script setup lang="ts">
-import { _themes as daisyThemes } from '#tailwind-config/daisyui'
-import {useUserStore} from "~/stores/users.store";
-import {toast} from "vue3-toastify";
+import { computed, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from '#vue-router'
+import { useItemsStore } from '~/stores/items.store'
+import { useTagsStore } from '~/stores/tags.store'
+import { useCategoriesStore } from '~/stores/categories.store'
+import ItemCard from '~/components/ItemCard.vue'
+import SidebarFilters from '~/components/SidebarFilters.vue'
+import RentDialog from '~/components/modals/RentDialog.vue'
+import { ChevronUpIcon, ChevronDownIcon } from '@heroicons/vue/24/solid'
 
-const userStore = useUserStore();
-const colorMode = useColorMode();
+definePageMeta({
+  layout: 'default',
+})
 
-const login = () => {
-  toast.success("Geslo uspešno spremenjeno!", {
-    autoClose: 2000,
-    position: ToastifyOption.POSITION.TOP_CENTER,
-  })
+const route = useRoute()
+const router = useRouter()
+const itemsStore = useItemsStore()
+const tagsStore = useTagsStore()
+const categoriesStore = useCategoriesStore()
+
+const { search, limit, loading: loadingRef, get: itemsRef, currentSort } = storeToRefs(itemsStore)
+
+
+const searchValue = computed({
+  get: () => search.value ?? '',
+  set: (value) => itemsStore.setSearch(value),
+})
+
+const sort = computed(() => currentSort.value)
+const items = computed(() => itemsRef.value)
+const loading = computed(() => loadingRef.value)
+
+const hasMore = ref(true)
+const rentDialogRef = ref<InstanceType<typeof RentDialog> | null>(null)
+
+const statuses = [
+  { text: 'Novo', value: 'NEW' },
+  { text: 'Izposojeno', value: 'BORROWED' },
+  { text: 'Na voljo', value: 'STORED' },
+  { text: 'Odpisano', value: 'WRITTEN_OFF' },
+]
+
+const applyFetchResult = (res: any[]) => {
+  hasMore.value = !(!res?.length || res.length < limit.value)
 }
 
-const themes = [
-  "system", ...daisyThemes
-];
+const loadInitial = async () => {
+  try {
+    const tagsRes = await tagsStore.fetch(null)
+    itemsStore.setFilterValues({ key: 'tags', values: tagsRes })
+  } catch (err) {
+    console.error(err)
+  }
+
+  try {
+    const categoriesRes = await categoriesStore.fetch(null)
+    itemsStore.setFilterValues({ key: 'category', values: categoriesRes })
+  } catch (err) {
+    console.error(err)
+  }
+
+  itemsStore.setFilterValues({ key: 'statuses', values: statuses })
+  itemsStore.setFilters(route.query)
+  itemsStore.reset()
+  hasMore.value = true
+  await loadMore()
+}
+
+const loadMore = async () => {
+  if (!hasMore.value) return
+  const res: any[] = await itemsStore.fetch()
+  applyFetchResult(res)
+}
+
+const onSearch = async () => {
+  const res: any[] = await itemsStore.updateFilters({ field: 'search', value: searchValue.value })
+  applyFetchResult(res)
+}
+
+const clearSearch = async () => {
+  if (!searchValue.value) return
+  searchValue.value = ''
+  const res: any[] = await itemsStore.updateFilters({ field: 'search', value: '' })
+  applyFetchResult(res)
+}
+
+const onSortField = async (event: Event) => {
+  const value = (event.target as HTMLSelectElement).value
+  const res: any[] = await itemsStore.onSortUpdate({ field: value })
+  applyFetchResult(res)
+}
+
+const onSortDir = async () => {
+  const res: any[] = await itemsStore.onSortUpdate({ dir: sort.value.dir === 'asc' ? 'desc' : 'asc' })
+  applyFetchResult(res)
+}
+
+const onRentItem = (item: any) => {
+  rentDialogRef.value?.open(item)
+}
+
+const openItem = (itemId: string) => {
+  router.push(`/item/${itemId}`)
+}
+
+const onFilterUpdate = async (payload: { field: 'category' | 'tags' | 'statuses'; value: string[] }) => {
+  const res: any[] = await itemsStore.updateFilters(payload)
+  applyFetchResult(res)
+}
+
+const onResetFilters = async () => {
+  itemsStore.resetFilters()
+  itemsStore.reset()
+  const res: any[] = await itemsStore.fetch()
+  applyFetchResult(res)
+}
+
+onMounted(loadInitial)
 </script>
 
 <template>
-  <div class="p-4 flex gap-4">
-    <button class="btn">Hello daisyUI</button>
-    <select class="select w-full max-w-xs" v-model="colorMode.preference">
-      <option disabled selected>Theme</option>
-      <option v-for="theme of themes" :key="theme">{{ theme }}</option>
-    </select>
-  </div>
-  <div class="hero bg-base-200 py-10">
-    <div class="hero-content text-center">
-      <div class="max-w-md">
-        <h1 class="text-5xl font-bold">Hello there</h1>
-        <p class="py-6">
-          Provident cupiditate voluptatem et in. Quaerat fugiat ut assumenda
-          excepturi exercitationem quasi. In deleniti eaque aut repudiandae et a
-          id nisi.
-        </p>
-        <button class="btn btn-primary" @click="login">Get Started</button>
+  <section class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div class="flex flex-col items-center gap-3">
+      <div class="join w-full max-w-xl">
+        <input
+          v-model="searchValue"
+          type="text"
+          class="input input-bordered join-item w-full"
+          placeholder="Išči"
+          @keydown.enter.prevent="onSearch"
+        />
+        <button v-if="searchValue" class="btn join-item" @click="clearSearch">Počisti</button>
+        <button class="btn btn-primary join-item" @click="onSearch">Išči</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <select class="select select-bordered select-sm" :value="sort.field" @change="onSortField">
+          <option v-for="option in sort.options" :key="option.value" :value="option.value">
+            {{ option.text }}
+          </option>
+        </select>
+        <button
+          class="btn btn-sm btn-outline w-12 min-w-12 text-base-content px-1"
+          type="button"
+          @click="onSortDir"
+          aria-label="Preklopi smer sortiranja"
+        >
+          <ChevronUpIcon v-if="sort.dir === 'asc'" class="w-4 max-w-4 text-base-content" />
+          <ChevronDownIcon v-else class="w-4 max-w-4 text-base-content" />
+        </button>
       </div>
     </div>
-  </div>
-  <div class="p-10">
-    <div class="card w-96 bg-base-100 shadow-xl">
-      <div class="card-body">
-        <h2 class="card-title">Shoes!</h2>
-        <p>If a dog chews shoes whose shoes does he choose?</p>
-        <div class="card-actions justify-end">
-          <button class="btn btn-primary">Buy Now</button>
+
+    <div class="grid gap-6 md:grid-cols-[240px_1fr]">
+      <aside class="order-1 md:order-1">
+        <SidebarFilters @updateFilters="onFilterUpdate" @resetFilters="onResetFilters" />
+      </aside>
+
+      <div class="space-y-4 order-2 md:order-2">
+        <div v-if="items?.length">
+          <div class="space-y-4">
+            <div v-for="item in items" :key="item._id" class="cursor-pointer" @click="openItem(item._id)">
+              <ItemCard :item="item" @rent="onRentItem(item)" />
+            </div>
+          </div>
+        </div>
+        <div v-else class="text-center text-base-content/70">Ni rezultatov iskanja</div>
+
+        <div class="flex justify-center">
+          <button v-if="hasMore" class="btn btn-outline" :disabled="loading" @click="loadMore">
+            <span v-if="loading" class="loading loading-spinner loading-sm"></span>
+            Naloži več
+          </button>
+          <div v-else class="text-sm text-base-content/60">Konec seznama</div>
         </div>
       </div>
     </div>
-  </div>
+
+    <RentDialog ref="rentDialogRef" />
+  </section>
 </template>
