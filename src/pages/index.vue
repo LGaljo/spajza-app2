@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from '#vue-router'
 import { useItemsStore } from '~/stores/items.store'
@@ -8,7 +8,6 @@ import { useCategoriesStore } from '~/stores/categories.store'
 import ItemCard from '~/components/ItemCard.vue'
 import SidebarFilters from '~/components/SidebarFilters.vue'
 import RentDialog from '~/components/modals/RentDialog.vue'
-import { ChevronUpIcon, ChevronDownIcon } from '@heroicons/vue/24/solid'
 
 definePageMeta({
   layout: 'default',
@@ -20,13 +19,9 @@ const itemsStore = useItemsStore()
 const tagsStore = useTagsStore()
 const categoriesStore = useCategoriesStore()
 
-const { search, limit, loading: loadingRef, get: itemsRef, currentSort } = storeToRefs(itemsStore)
-
-
-const searchValue = computed({
-  get: () => search.value ?? '',
-  set: (value) => itemsStore.setSearch(value),
-})
+const { limit, loading: loadingRef, get: itemsRef, currentSort, lastFetchCount } = storeToRefs(itemsStore)
+const filtersOpen = useState<boolean>('filtersDialogOpen', () => false)
+const filtersDialogRef = ref<HTMLDialogElement | null>(null)
 
 const sort = computed(() => currentSort.value)
 const items = computed(() => itemsRef.value)
@@ -74,21 +69,8 @@ const loadMore = async () => {
   applyFetchResult(res)
 }
 
-const onSearch = async () => {
-  const res: any[] = await itemsStore.updateFilters({ field: 'search', value: searchValue.value })
-  applyFetchResult(res)
-}
-
-const clearSearch = async () => {
-  if (!searchValue.value) return
-  searchValue.value = ''
-  const res: any[] = await itemsStore.updateFilters({ field: 'search', value: '' })
-  applyFetchResult(res)
-}
-
-const onSortField = async (event: Event) => {
-  const value = (event.target as HTMLSelectElement).value
-  const res: any[] = await itemsStore.onSortUpdate({ field: value })
+const onSortField = async (field: string) => {
+  const res: any[] = await itemsStore.onSortUpdate({ field })
   applyFetchResult(res)
 }
 
@@ -117,44 +99,56 @@ const onResetFilters = async () => {
   applyFetchResult(res)
 }
 
+const updateHasMoreFromStore = () => {
+  hasMore.value = !(lastFetchCount.value === 0 || lastFetchCount.value < limit.value)
+}
+
+watch(lastFetchCount, updateHasMoreFromStore)
+
+watch(filtersOpen, (open) => {
+  if (open) {
+    filtersDialogRef.value?.showModal()
+  } else {
+    filtersDialogRef.value?.close()
+  }
+})
+
 onMounted(loadInitial)
 </script>
 
 <template>
   <section class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-    <div class="flex flex-col items-center gap-3">
-      <div class="join w-full max-w-xl">
-        <input
-          v-model="searchValue"
-          type="text"
-          class="input input-bordered join-item w-full"
-          placeholder="Išči"
-          @keydown.enter.prevent="onSearch"
+    <dialog ref="filtersDialogRef" class="modal" @close="filtersOpen = false">
+      <div class="modal-box max-h-[80vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-semibold text-lg">Filtri</h3>
+          <button class="btn btn-sm btn-ghost" type="button" @click="filtersOpen = false">Zapri</button>
+        </div>
+        <SidebarFilters
+          :sort="sort"
+          @updateFilters="onFilterUpdate"
+          @resetFilters="onResetFilters"
+          @sortField="onSortField"
+          @sortDir="onSortDir"
         />
-        <button v-if="searchValue" class="btn join-item" @click="clearSearch">Počisti</button>
-        <button class="btn btn-primary join-item" @click="onSearch">Išči</button>
+        <div class="mt-4 flex justify-end">
+          <button class="btn btn-primary" type="button" @click="filtersOpen = false">Uporabi filtre</button>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        <select class="select select-bordered select-sm" :value="sort.field" @change="onSortField">
-          <option v-for="option in sort.options" :key="option.value" :value="option.value">
-            {{ option.text }}
-          </option>
-        </select>
-        <button
-          class="btn btn-sm btn-outline w-12 min-w-12 text-base-content px-1"
-          type="button"
-          @click="onSortDir"
-          aria-label="Preklopi smer sortiranja"
-        >
-          <ChevronUpIcon v-if="sort.dir === 'asc'" class="w-4 max-w-4 text-base-content" />
-          <ChevronDownIcon v-else class="w-4 max-w-4 text-base-content" />
-        </button>
-      </div>
-    </div>
+      <form method="dialog" class="modal-backdrop">
+        <button @click="filtersOpen = false">close</button>
+      </form>
+    </dialog>
 
-    <div class="grid gap-6 md:grid-cols-[240px_1fr]">
-      <aside class="order-1 md:order-1">
-        <SidebarFilters @updateFilters="onFilterUpdate" @resetFilters="onResetFilters" />
+    <div class="grid grid-cols-1 !mt-0 gap-0 md:gap-6 md:grid-cols-[240px_1fr]">
+      <aside class="order-1 md:order-1 w-full hidden md:block">
+        <SidebarFilters
+          :sort="sort"
+          @updateFilters="onFilterUpdate"
+          @resetFilters="onResetFilters"
+          @sortField="onSortField"
+          @sortDir="onSortDir"
+        />
       </aside>
 
       <div class="space-y-4 order-2 md:order-2">

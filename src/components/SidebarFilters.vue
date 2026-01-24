@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useItemsStore } from '~/stores/items.store'
+import { ChevronUpIcon, ChevronDownIcon } from '@heroicons/vue/24/solid'
+
+type SortOption = { text: string; value: string }
+type SortState = { field: string; dir: string; options: SortOption[] }
 
 const itemsStore = useItemsStore()
 
@@ -10,9 +14,15 @@ const showFilterClear = computed(
   () => selected.value?.category?.length || selected.value?.tags?.length || selected.value?.statuses?.length,
 )
 
+const props = defineProps<{
+  sort: SortState
+}>()
+
 const emit = defineEmits<{
   (event: 'updateFilters', payload: { field: 'category' | 'tags' | 'statuses'; value: string[] }): void
   (event: 'resetFilters'): void
+  (event: 'sortField', field: string): void
+  (event: 'sortDir'): void
 }>()
 
 const toggleFilter = (key: 'category' | 'tags' | 'statuses') => {
@@ -23,6 +33,30 @@ const toggleFilter = (key: 'category' | 'tags' | 'statuses') => {
 <template>
   <div class="card bg-base-100 shadow-sm border border-base-200">
     <div class="card-body p-4 space-y-3">
+      <div class="space-y-2 border-b border-base-200/60 pb-3">
+        <div class="font-semibold text-sm tracking-wide uppercase text-base-content/80">Sortiranje</div>
+        <div class="flex items-center gap-2">
+          <select
+            class="select select-bordered select-sm w-full"
+            :value="props.sort.field"
+            @change="emit('sortField', ($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="option in props.sort.options" :key="option.value" :value="option.value">
+              {{ option.text }}
+            </option>
+          </select>
+          <button
+            class="btn btn-sm btn-outline btn-square text-base-content"
+            type="button"
+            aria-label="Preklopi smer sortiranja"
+            @click="emit('sortDir')"
+          >
+            <ChevronUpIcon v-if="props.sort.dir === 'asc'" class="w-5 h-5 text-base-content" />
+            <ChevronDownIcon v-else class="w-5 h-5 text-base-content" />
+          </button>
+        </div>
+      </div>
+
       <div v-for="(filter, key) in filters" :key="key" class="space-y-2 border-b border-base-200/60 pb-3 last:border-b-0 last:pb-0">
         <button
           class="w-full flex items-center justify-between py-2 px-2 rounded-md hover:bg-base-200 transition-colors"

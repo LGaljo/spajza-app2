@@ -22,6 +22,7 @@ export const useItemsStore = defineStore('items', () => {
   const list = ref<InventoryItem[]>([])
   const error = ref<unknown | null>(null)
   const loading = ref(false)
+  const lastFetchCount = ref(0)
 
   const filters = reactive<Record<FilterKey, FilterOption>>({
     category: {
@@ -55,7 +56,7 @@ export const useItemsStore = defineStore('items', () => {
     dir: 'desc',
     options: [
       { text: 'Ime predmeta', value: 'name' },
-      { text: 'Čas zadnje posodobitve', value: '_updatedAt' },
+      { text: 'Čas posodobitve', value: '_updatedAt' },
       { text: 'Čas vnosa', value: '_createdAt' },
       { text: 'Identifikator', value: '_id' },
       { text: 'Vsebuje sliko', value: 'cover' },
@@ -83,6 +84,7 @@ export const useItemsStore = defineStore('items', () => {
   const reset = () => {
     list.value = []
     skip.value = 0
+    lastFetchCount.value = 0
   }
 
   const resetFilters = () => {
@@ -139,6 +141,7 @@ export const useItemsStore = defineStore('items', () => {
           sort_dir: sort.dir,
         },
       })
+      lastFetchCount.value = res.length
       filtersToHistory()
       append(res)
       increment()
@@ -232,6 +235,7 @@ export const useItemsStore = defineStore('items', () => {
     selected,
     skip,
     limit,
+    lastFetchCount,
     get,
     selectedFilters,
     filterOptions,
