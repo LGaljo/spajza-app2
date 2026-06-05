@@ -21,7 +21,7 @@ const {errors, handleSubmit, defineField} = useForm({
 
 const showPass = ref(false);
 const showPassInput = computed(() => {
-  return { type: showPass.value ? 'password' : 'text' }
+  return { type: showPass.value ? 'text' : 'password' }
 })
 
 const doLogin = handleSubmit(values => {
@@ -55,9 +55,9 @@ const [saveme, savemeAttrs] = defineField('saveme');
               <label class="input input-bordered flex items-center gap-2">
                 <LockClosedIcon class="w-6" />
                 <input v-bind="{...passwordAttrs, ...showPassInput}" v-model="password" class="grow" placeholder="Geslo"/>
-                <button>
-                  <EyeSlashIcon v-if="showPass" class="w-6" @click="showPass = !showPass" />
-                  <EyeIcon v-else class="w-6" @click="showPass = !showPass" />
+                <button type="button" @click.stop.prevent="showPass = !showPass" class="focus:outline-none">
+                  <EyeSlashIcon v-if="showPass" class="w-6" />
+                  <EyeIcon v-else class="w-6" />
                 </button>
               </label>
               <div v-if="errors.password" class="badge badge-error mt-1 w-full">{{ errors.password }}</div>

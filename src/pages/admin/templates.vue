@@ -62,7 +62,7 @@ const removeTemplate = async (category: any) => {
     toast.success('Predloga uspešno izbrisana', { autoClose: 3000 })
   } catch (err) {
     console.error(err)
-    toast.error('Napaka pri dodajanju predloge', { autoClose: 3000 })
+    toast.error('Napaka pri brisanju predloge', { autoClose: 3000 })
   } finally {
     await load()
   }

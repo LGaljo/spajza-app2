@@ -12,6 +12,9 @@ export default defineNuxtConfig({
     }
   },
   compatibilityDate: '2024-11-01',
+  experimental: {
+    appManifest: false,
+  },
   devtools: { enabled: true },
   srcDir: 'src/',
   modules: [
@@ -23,7 +26,6 @@ export default defineNuxtConfig({
   ],
   plugins: [
     '~/plugins/api-fetch',
-    '~/plugins/init',
   ],
   colorMode: {
     preference: 'system', // default theme

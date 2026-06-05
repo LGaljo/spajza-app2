@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from '#vue-router'
 import { useItemsStore } from '~/stores/items.store'
@@ -29,6 +29,8 @@ const loading = computed(() => loadingRef.value)
 
 const hasMore = ref(true)
 const rentDialogRef = ref<InstanceType<typeof RentDialog> | null>(null)
+const loadMoreTrigger = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
 
 const statuses = [
   { text: 'Novo', value: 'NEW' },
@@ -113,7 +115,28 @@ watch(filtersOpen, (open) => {
   }
 })
 
-onMounted(loadInitial)
+onMounted(() => {
+  loadInitial()
+  if (typeof IntersectionObserver !== 'undefined') {
+    observer = new IntersectionObserver((entries) => {
+      const entry = entries[0]
+      if (entry.isIntersecting && hasMore.value && !loading.value) {
+        loadMore()
+      }
+    }, {
+      rootMargin: '100px',
+    })
+    if (loadMoreTrigger.value) {
+      observer.observe(loadMoreTrigger.value)
+    }
+  }
+})
+
+onUnmounted(() => {
+  if (observer) {
+    observer.disconnect()
+  }
+})
 </script>
 
 <template>
@@ -161,7 +184,7 @@ onMounted(loadInitial)
         </div>
         <div v-else class="text-center text-base-content/70">Ni rezultatov iskanja</div>
 
-        <div class="flex justify-center">
+        <div class="flex justify-center" ref="loadMoreTrigger">
           <button v-if="hasMore" class="btn btn-outline" :disabled="loading" @click="loadMore">
             <span v-if="loading" class="loading loading-spinner loading-sm"></span>
             Naloži več

@@ -26,7 +26,7 @@ const onSubmit = handleSubmit(values => {
 
 const showPass = ref(false);
 const showPassInput = computed(() => {
-  return { type: showPass.value ? 'password' : 'text' }
+  return { type: showPass.value ? 'text' : 'password' }
 })
 
 const [email, emailAttrs] = defineField('email');
@@ -63,9 +63,9 @@ const [passwordRepeat, passwordRepeatAttrs] = defineField('passwordRepeat');
           <LockClosedIcon class="w-6" />
           <input v-model="password" v-bind="{...passwordAttrs, ...showPassInput}" class="grow"
                  placeholder="Geslo"/>
-          <button>
-            <EyeSlashIcon v-if="showPass" class="w-6" @click="showPass = !showPass" />
-            <EyeIcon v-else class="w-6" @click="showPass = !showPass" />
+          <button type="button" @click.stop.prevent="showPass = !showPass" class="focus:outline-none">
+            <EyeSlashIcon v-if="showPass" class="w-6" />
+            <EyeIcon v-else class="w-6" />
           </button>
         </label>
         <div v-if="errors.password" class="badge badge-error mt-1 w-full">{{ errors.password }}</div>
@@ -76,9 +76,9 @@ const [passwordRepeat, passwordRepeatAttrs] = defineField('passwordRepeat');
           <LockClosedIcon class="w-6" />
           <input v-model="passwordRepeat" v-bind="{...passwordRepeatAttrs, ...showPassInput}" class="grow"
                  placeholder="Ponovi geslo"/>
-          <button>
-            <EyeSlashIcon v-if="showPass" class="w-6" @click="showPass = !showPass" />
-            <EyeIcon v-else class="w-6" @click="showPass = !showPass" />
+          <button type="button" @click.stop.prevent="showPass = !showPass" class="focus:outline-none">
+            <EyeSlashIcon v-if="showPass" class="w-6" />
+            <EyeIcon v-else class="w-6" />
           </button>
         </label>
         <div v-if="errors.passwordRepeat" class="badge badge-error mt-1 w-full">{{ errors.passwordRepeat }}</div>
